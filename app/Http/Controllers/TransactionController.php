@@ -41,5 +41,41 @@ class TransactionController extends Controller
         return $pdf->stream('struk_'.$transaction->invoice.'.pdf');
     }
 
+    public function debts()
+    {
+        $debts = Transaction::where('payment_status', 'belum_lunas')->get();
+        return view('transactions.debts', compact('debts'));
+    }
+
+    public function payForm($id)
+{
+    $transaction = Transaction::findOrFail($id);
+    return view('transactions.pay', compact('transaction'));
+}
+
+public function pay(Request $request, $id)
+{
+    $transaction = Transaction::findOrFail($id);
+
+    $request->validate([
+        'amount' => 'required|numeric|min:1',
+    ]);
+
+    $remaining = $transaction->remaining_amount - $request->amount;
+
+    if ($remaining <= 0) {
+        $transaction->update([
+            'payment_status' => 'lunas',
+            'remaining_amount' => 0,
+        ]);
+    } else {
+        $transaction->update(['remaining_amount' => $remaining]);
+    }
+
+    return redirect()->route('transactions.debts')
+        ->with('success', 'Pelunasan berhasil diperbarui!');
+}
+
+
 
 }

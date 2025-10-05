@@ -69,6 +69,7 @@
             Produk</a>
         <a href="{{ route('transactions.index') }}"
             class="{{ request()->routeIs('transactions.*') ? 'active' : '' }}">💳 Transaksi</a>
+        <a class="nav-link" href="{{ route('debt.index') }}">💸 Daftar Utang</a>
         <a href="{{ route('reports.index') }}" class="{{ request()->routeIs('reports.*') ? 'active' : '' }}">📊
             Laporan</a>
     </div>

@@ -4,7 +4,7 @@
 <div class="container-fluid">
     <h3 class="fw-semibold text-primary mb-4">🧾 Kasir POS</h3>
 
-    <!-- TOAST CONTAINER (pojok kanan atas) -->
+    <!-- TOAST CONTAINER -->
     <div class="position-fixed top-0 end-0 p-3" style="z-index: 1055">
         <div id="toast-container"></div>
     </div>
@@ -65,19 +65,43 @@
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title" id="confirmModalLabel">Konfirmasi Checkout</h5>
+                <h5 class="modal-title" id="confirmModalLabel">Konfirmasi Transaksi</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p>Apakah kamu yakin ingin menyelesaikan transaksi ini?</p>
-                <div class="d-flex justify-content-between">
-                    <strong>Total Pembayaran:</strong>
+                <p>Periksa kembali data transaksi sebelum disimpan:</p>
+                <div class="d-flex justify-content-between mb-2">
+                    <strong>Total:</strong>
                     <strong id="modal-total">Rp 0</strong>
                 </div>
+
+                <div class="mb-2">
+                    <label for="customer_name" class="form-label">Nama Pelanggan (jika utang)</label>
+                    <input type="text" id="customer_name" class="form-control" placeholder="Masukkan nama pelanggan...">
+                </div>
+
+                <div class="mb-2">
+                    <label for="paid_amount" class="form-label">Jumlah Dibayar</label>
+                    <input type="number" id="paid_amount" class="form-control"
+                        placeholder="Masukkan nominal pembayaran">
+                </div>
+
+                <div class="mb-2">
+                    <label for="payment_status" class="form-label">Status Pembayaran</label>
+                    <select id="payment_status" class="form-select">
+                        <option value="lunas">Lunas</option>
+                        <option value="belum_lunas">Belum Lunas (Utang)</option>
+                    </select>
+                </div>
+
+                <div class="alert alert-warning p-2 mt-2" id="remaining_alert" style="display:none;">
+                    <strong>Sisa Utang:</strong> <span id="remaining_amount">Rp 0</span>
+                </div>
             </div>
+
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
-                <button type="button" class="btn btn-success" id="confirm-checkout">Ya, Selesaikan</button>
+                <button type="button" class="btn btn-success" id="confirm-checkout">Simpan Transaksi</button>
             </div>
         </div>
     </div>
@@ -92,7 +116,6 @@ document.querySelectorAll('.add-btn').forEach(btn => {
         const id = btn.dataset.id;
         const name = btn.dataset.name;
         const price = parseInt(btn.dataset.price);
-
         const existing = cart.find(i => i.id == id);
         if (existing) {
             existing.quantity++;
@@ -148,7 +171,7 @@ function renderCart() {
     });
 }
 
-// 🔔 Toast Notification (Bootstrap)
+// 🔔 Toast Bootstrap
 function showToast(message, type = 'success') {
     const colors = {
         success: 'bg-success text-white',
@@ -165,19 +188,17 @@ function showToast(message, type = 'success') {
                 <div class="toast-body">${message}</div>
                 <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>
-        </div>
-    `);
+        </div>`);
 
     const toastEl = document.getElementById(toastId);
     const toast = new bootstrap.Toast(toastEl, {
         delay: 3000
     });
     toast.show();
-
     toastEl.addEventListener('hidden.bs.toast', () => toastEl.remove());
 }
 
-// Tombol checkout → buka modal
+// Checkout → buka modal
 document.getElementById('checkout-btn').addEventListener('click', () => {
     if (cart.length === 0) return showToast('Keranjang masih kosong!', 'warning');
     const total = cart.reduce((sum, i) => sum + i.subtotal, 0);
@@ -185,10 +206,30 @@ document.getElementById('checkout-btn').addEventListener('click', () => {
     new bootstrap.Modal(document.getElementById('confirmModal')).show();
 });
 
-// Tombol konfirmasi checkout
+// Update sisa utang secara otomatis
+document.getElementById('paid_amount').addEventListener('input', updateRemaining);
+document.getElementById('payment_status').addEventListener('change', updateRemaining);
+
+function updateRemaining() {
+    const total = cart.reduce((sum, i) => sum + i.subtotal, 0);
+    const paid = parseFloat(document.getElementById('paid_amount').value || 0);
+    const remaining = total - paid;
+
+    if (document.getElementById('payment_status').value === 'belum_lunas') {
+        document.getElementById('remaining_alert').style.display = 'block';
+        document.getElementById('remaining_amount').innerText = 'Rp ' + remaining.toLocaleString();
+    } else {
+        document.getElementById('remaining_alert').style.display = 'none';
+    }
+}
+
+// Konfirmasi Checkout
 document.getElementById('confirm-checkout').addEventListener('click', async () => {
     const modal = bootstrap.Modal.getInstance(document.getElementById('confirmModal'));
     const total = cart.reduce((sum, i) => sum + i.subtotal, 0);
+    const paid = parseFloat(document.getElementById('paid_amount').value || 0);
+    const payment_status = document.getElementById('payment_status').value;
+    const customer_name = document.getElementById('customer_name').value || null;
 
     const response = await fetch('{{ route("pos.checkout") }}', {
         method: 'POST',
@@ -201,7 +242,9 @@ document.getElementById('confirm-checkout').addEventListener('click', async () =
                 product_id: i.id,
                 quantity: i.quantity
             })),
-            paid: total
+            paid: paid,
+            payment_status: payment_status,
+            customer_name: customer_name
         })
     });
 
