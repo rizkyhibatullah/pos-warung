@@ -35,19 +35,20 @@ class POSController extends Controller
             // Buat kode invoice unik
             $invoice = 'INV-' . strtoupper(Str::random(8));
 
-            // Inisialisasi transaksi
+            // Inisialisasi total & status awal
+            $total = 0;
+
+            // Buat transaksi awal (sementara total = 0)
             $transaction = Transaction::create([
                 'invoice' => $invoice,
                 'total' => 0,
                 'paid' => $data['paid'] ?? 0,
                 'change' => 0,
-                'customer_name' => $data['customer_name'] ?? null,
-                'payment_status' => 'belum_lunas', // default dulu, nanti update di bawah
+                'customer_name' => $data['customer_name'] ?? 'Umum',
+                'payment_status' => 'belum_lunas', // default dulu
                 'remaining_amount' => 0,
                 'user_id' => auth()->id(),
             ]);
-
-            $total = 0;
 
             // Loop setiap item pembelian
             foreach ($data['items'] as $it) {
@@ -88,11 +89,12 @@ class POSController extends Controller
                 $total += $subtotal;
             }
 
-            // Hitung sisa & status pembayaran
+            // Hitung status pembayaran
             $paid = $data['paid'] ?? 0;
             $remaining = max(0, $total - $paid);
-            $status = ($paid >= $total) ? 'lunas' : 'belum_lunas';
+            $status = $paid >= $total ? 'lunas' : 'belum_lunas';
 
+            // Update transaksi final
             $transaction->update([
                 'total' => $total,
                 'change' => max(0, $paid - $total),
